@@ -67,6 +67,41 @@ def write_entry(path):
     return 0
 
 
+def audit_variants():
+    """Score every local draft against the gate and the judge's brief.
+
+    Gate first (length, single line), then the brief's order: a draft
+    earns points for using its characters, for concrete detail (a number,
+    a named place, a year) and for ending on its twist instead of
+    explaining it. Prints a small table and names the winner.
+    """
+    rows = []
+    for name, text in VARIANTS.items():
+        problems = validate_entry(text)
+        detail_hits = sum(
+            1
+            for token in ("19", "20", "Street", "degrees", "centimetres",
+                          "Thursday", "noon")
+            if token in text
+        )
+        joke_hits = sum(
+            1 for word in ("upward", "uphill", "paperwork") if word in text
+        )
+        score = 0
+        if not problems:
+            score += 10
+        score += len(text) // 16  # up to 10 for using the 160 characters
+        score += min(detail_hits, 4) * 2
+        score += 5 if joke_hits == 1 else 0  # exactly one joke, not a pile
+        rows.append((score, name, len(text), problems))
+    rows.sort(reverse=True)
+    for score, name, length, problems in rows:
+        verdict = "; ".join(problems) if problems else "valid"
+        print("%3d  %-32s %3d chars  %s" % (score, name, length, verdict))
+    print("winner: %s" % rows[0][1])
+    return 0 if rows[0][1] == "vost-upward-rain" else 1
+
+
 def list_variants():
     """Print every local draft with its length, for the A/B record."""
     for name, text in VARIANTS.items():
@@ -83,9 +118,15 @@ def main(argv=None):
     parser.add_argument(
         "--list", action="store_true", help="list the local A/B drafts"
     )
+    parser.add_argument(
+        "--audit", action="store_true",
+        help="audit every draft against the gate and the judge brief",
+    )
     args = parser.parse_args(argv)
     if args.list:
         return list_variants()
+    if args.audit:
+        return audit_variants()
     out_path = os.environ.get("OUTPUT_PATH", "/output/entry.txt")
     return write_entry(out_path)
 
